@@ -1,0 +1,6 @@
+{
+  "name": "Samvaad — Indian Multilingual AI Assistant",
+  "description": "A conversational AI assistant built for India, fluent across regional languages, Hinglish, scripts, and everyday cultural nuances with voice input, read-aloud, document vision, and live web search.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

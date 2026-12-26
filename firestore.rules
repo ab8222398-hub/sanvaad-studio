@@ -1,0 +1,220 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumberRange(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.language is string && data.language.size() <= 16
+        && data.tone is string && data.tone.size() <= 32
+        && data.voice is string && data.voice.size() <= 40
+        && data.regionHint is string && data.regionHint.size() <= 120
+        && isOptionalNumberRange(data, 'speechRate', 0.5, 2.0)
+        && isOptionalNumberRange(data, 'speechPitch', -12, 12)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId, docId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.title is string && data.title.size() <= 200
+        && data.language is string && data.language.size() <= 16
+        && data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 500
+        && data.messages is list && data.messages.size() <= 60
+        && (data.messages.size() == 0 || data.messages[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBilingualSession(data, userId, docId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.title is string && data.title.size() <= 200
+        && data.langA is string && data.langA.size() <= 16
+        && data.langB is string && data.langB.size() <= 16
+        && data.translatePrompts is bool
+        && data.turns is list && data.turns.size() <= 40
+        && (data.turns.size() == 0 || data.turns[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApp(data, userId, docId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.name is string && data.name.size() <= 140
+        && data.description is string && data.description.size() <= 500
+        && data.kind is string && data.kind in ['app', 'website']
+        && data.html is string && data.html.size() <= 400000
+        && isOptionalString(data, 'launchedSlug', 80)
+        && isOptionalString(data, 'launchedUrl', 200)
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoiceClip(data, userId, docId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.id is string && data.id == docId && isValidId(data.id)
+        && data.mode is string && data.mode in ['tts', 'stt']
+        && data.text is string && data.text.size() <= 1200
+        && data.language is string && data.language.size() <= 16
+        && isOptionalString(data, 'voice', 40)
+        && isOptionalNumberRange(data, 'rate', 0.5, 2.0)
+        && isOptionalNumberRange(data, 'pitch', -12, 12)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/preferences/{docId} {
+      allow get: if isOwner(userId) && docId == 'settings' && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && docId == 'settings'
+        && incoming().keys().hasAll(['ownerId', 'language', 'tone', 'voice', 'regionHint', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'language', 'tone', 'voice', 'regionHint', 'speechRate', 'speechPitch', 'createdAt', 'updatedAt'])
+        && isValidPreferences(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && docId == 'settings'
+        && isValidPreferences(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['language', 'tone', 'voice', 'regionHint', 'speechRate', 'speechPitch', 'updatedAt']);
+      allow delete: if isOwner(userId) && docId == 'settings' && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/conversations/{conversationId} {
+      allow get: if isOwner(userId) && isValidId(conversationId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(conversationId)
+        && incoming().keys().hasAll(['ownerId', 'id', 'title', 'language', 'messageCount', 'messages', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'id', 'title', 'language', 'messageCount', 'messages', 'createdAt', 'updatedAt'])
+        && isValidConversation(incoming(), userId, conversationId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(conversationId)
+        && isValidConversation(incoming(), userId, conversationId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'language', 'messageCount', 'messages', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(conversationId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/bilingualSessions/{sessionId} {
+      allow get: if isOwner(userId) && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(sessionId)
+        && incoming().keys().hasAll(['ownerId', 'id', 'title', 'langA', 'langB', 'translatePrompts', 'turns', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'id', 'title', 'langA', 'langB', 'translatePrompts', 'turns', 'createdAt', 'updatedAt'])
+        && isValidBilingualSession(incoming(), userId, sessionId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(sessionId)
+        && isValidBilingualSession(incoming(), userId, sessionId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'langA', 'langB', 'translatePrompts', 'turns', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/apps/{appId} {
+      allow get: if isOwner(userId) && isValidId(appId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(appId)
+        && incoming().keys().hasAll(['ownerId', 'id', 'name', 'description', 'kind', 'html', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'id', 'name', 'description', 'kind', 'html', 'launchedSlug', 'launchedUrl', 'tags', 'createdAt', 'updatedAt'])
+        && isValidApp(incoming(), userId, appId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(appId)
+        && isValidApp(incoming(), userId, appId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'kind', 'html', 'launchedSlug', 'launchedUrl', 'tags', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(appId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/voiceClips/{clipId} {
+      allow get: if isOwner(userId) && isValidId(clipId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(clipId)
+        && incoming().keys().hasAll(['ownerId', 'id', 'mode', 'text', 'language', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'id', 'mode', 'text', 'language', 'voice', 'rate', 'pitch', 'createdAt', 'updatedAt'])
+        && isValidVoiceClip(incoming(), userId, clipId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(clipId)
+        && isValidVoiceClip(incoming(), userId, clipId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'text', 'language', 'voice', 'rate', 'pitch', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(clipId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "CloudPreferences": {
+      "title": "CloudPreferences",
+      "description": "Synced studio preferences for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": { "type": "string", "maxLength": 16 },
+        "tone": { "type": "string", "maxLength": 32 },
+        "voice": { "type": "string", "maxLength": 40 },
+        "regionHint": { "type": "string", "maxLength": 120 },
+        "speechRate": { "type": "number" },
+        "speechPitch": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "language", "tone", "voice", "regionHint", "createdAt", "updatedAt"]
+    },
+    "CloudConversation": {
+      "title": "CloudConversation",
+      "description": "Synced Playground chat thread without inline base64 attachment payloads.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "maxLength": 200 },
+        "language": { "type": "string", "maxLength": 16 },
+        "messageCount": { "type": "number" },
+        "messages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "title", "language", "messageCount", "messages", "createdAt", "updatedAt"]
+    },
+    "CloudBilingualSession": {
+      "title": "CloudBilingualSession",
+      "description": "Synced side-by-side bilingual chat session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "maxLength": 200 },
+        "langA": { "type": "string", "maxLength": 16 },
+        "langB": { "type": "string", "maxLength": 16 },
+        "translatePrompts": { "type": "boolean" },
+        "turns": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "title", "langA", "langB", "translatePrompts", "turns", "createdAt", "updatedAt"]
+    },
+    "CloudApp": {
+      "title": "CloudApp",
+      "description": "Synced generated web app or website project.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 500 },
+        "kind": { "type": "string", "enum": ["app", "website"] },
+        "html": { "type": "string", "maxLength": 400000 },
+        "launchedSlug": { "type": "string", "maxLength": 80 },
+        "launchedUrl": { "type": "string", "maxLength": 200 },
+        "tags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "name", "description", "kind", "html", "createdAt", "updatedAt"]
+    },
+    "CloudVoiceClip": {
+      "title": "CloudVoiceClip",
+      "description": "Synced Voice Studio saved text/compare clip metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": { "type": "string", "enum": ["tts", "stt"] },
+        "text": { "type": "string", "maxLength": 1200 },
+        "language": { "type": "string", "maxLength": 16 },
+        "voice": { "type": "string", "maxLength": 40 },
+        "rate": { "type": "number" },
+        "pitch": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "mode", "text", "language", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/preferences/{docId}": {
+      "schema": { "$ref": "#/entities/CloudPreferences" },
+      "description": "Per-user synced studio preferences."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/CloudConversation" },
+      "description": "Per-user synced Playground chat conversations."
+    },
+    "/users/{userId}/bilingualSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CloudBilingualSession" },
+      "description": "Per-user synced bilingual chat sessions."
+    },
+    "/users/{userId}/apps/{appId}": {
+      "schema": { "$ref": "#/entities/CloudApp" },
+      "description": "Per-user synced generated apps and websites."
+    },
+    "/users/{userId}/voiceClips/{clipId}": {
+      "schema": { "$ref": "#/entities/CloudVoiceClip" },
+      "description": "Per-user synced Voice Studio saved clip history."
+    }
+  }
+}
